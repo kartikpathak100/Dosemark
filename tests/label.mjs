@@ -29,3 +29,17 @@ test('does not silently shorten a long or unsupported identifier', () => {
     assert.ok(read('Unlabelled 22442').problem);
     assert.deepEqual(read('Novacil 500mg Cresta Labs'),{product:'1',batch:''});
 });
+test('handles overlapping product names when shorter name sits inside longer name', () => {
+    const overlap = [
+        {value:'10', name:'Velora 10', maker:'Juniper Pharma'},
+        {value:'11', name:'Velora 10 mg', maker:'Juniper Pharma'},
+    ];
+    assert.deepEqual(readLabel('Velora 10 mg\nJuniper Pharma\nBatch: VL-100', overlap),
+        {batch:'VL-100', product:'11'});
+    assert.match(readLabel('Velora 10\nVelora 10 mg\nBatch: VL-100', overlap).problem, /Several/);
+});
+test('normalises percent spacing for cream/solution strengths', () => {
+    const cream = [{value:'7', name:'Silvare 1%', maker:'Valecrest'}];
+    assert.deepEqual(readLabel('Silvare 1 %\nValecrest\nBatch: SV-812', cream),
+        {batch:'SV-812', product:'7'});
+});

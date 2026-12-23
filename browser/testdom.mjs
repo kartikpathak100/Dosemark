@@ -46,7 +46,7 @@ async function start(local){
         virtualConsole,runScripts:'outside-only',pretendToBeVisual:true
     });
     const w=browser.window;
-    Object.assign(w,{Worker:Runtime,Blob,Response,DecompressionStream,TextDecoder,TextEncoder,scrollTo:()=>{},fetch:async url=>{
+    Object.assign(w,{Worker:Runtime,crypto,Blob,Response,DecompressionStream,TextDecoder,TextEncoder,scrollTo:()=>{},fetch:async url=>{
         if (local||!/^\.\/(?:index\.html|[a-z]+\.bin)$/.test(url))throw new Error('Unexpected request '+url);
         hostFiles.add(url);
         return new Response(fs.readFileSync(root+url));

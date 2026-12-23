@@ -308,8 +308,73 @@ async function exercise(browser) {
     await card.locator('.symbol:not(.matched-mark)').click();
     assert.match(await text('main'),/Monitoring/);
     assert.equal(await l('main .callout.danger').count(),0);
+    // Verify PWA manifest, service worker, offline fallback, icons, and router 404 handling.
+    const pwa = await p.evaluate(async () => {
+        const paths = [
+            '/manifest.webmanifest',
+            '/sw.js',
+            '/offline.html',
+            '/assets/icons/icon-192.png',
+            '/assets/icons/icon-512.png',
+            '/assets/icons/icon-maskable-512.png',
+            '/assets/icons/apple-touch-icon.png',
+        ];
+        const statuses = {};
+        for (const path of paths) {
+            const r = await fetch(path);
+            statuses[path] = { status: r.status, type: r.headers.get('content-type') || '' };
+        }
+        const manifest = await (await fetch('/manifest.webmanifest')).json();
+        let swActive = false;
+        if (navigator.serviceWorker) {
+            const reg = await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise(resolve => setTimeout(() => resolve(null), 2000)),
+            ]) || await navigator.serviceWorker.getRegistration();
+            swActive = Boolean(reg && (reg.active || reg.waiting || reg.installing));
+        }
+        return { statuses, manifestName: manifest.short_name, swActive };
+    });
+    assert.equal(pwa.statuses['/manifest.webmanifest'].status, 200);
+    assert.match(pwa.statuses['/manifest.webmanifest'].type, /manifest\+json/);
+    assert.equal(pwa.statuses['/sw.js'].status, 200);
+    assert.match(pwa.statuses['/sw.js'].type, /javascript/);
+    assert.equal(pwa.statuses['/offline.html'].status, 200);
+    assert.equal(pwa.statuses['/assets/icons/icon-192.png'].status, 200);
+    assert.equal(pwa.statuses['/assets/icons/icon-512.png'].status, 200);
+    assert.equal(pwa.statuses['/assets/icons/icon-maskable-512.png'].status, 200);
+    assert.equal(pwa.statuses['/assets/icons/apple-touch-icon.png'].status, 200);
+    assert.equal(pwa.manifestName, 'Dosemark');
+    assert.equal(pwa.swActive, true);
+    const missingRoute = await browser.newPage();
+    const missingResp = await missingRoute.goto(new URL('/does-not-exist', url).href);
+    assert.equal(missingResp.status(), 404);
+    assert.equal(missingResp.headers()['set-cookie'], undefined);
+    const anonUpdates = await missingRoute.evaluate(async () => (await fetch('/updates.php')).json());
+    assert.deepEqual(anonUpdates, { changedSession: true });
+    await missingRoute.goto(url);
+    await missingRoute.click('.profile');
+    assert.match(await missingRoute.locator('.menu-title').innerText(), /Guest/);
+    await missingRoute.close();
+    // Verify Easy Reading (larger text) toggle persists, passes axe-core, and has zero overflow at 320px.
+    await p.goto(url);
+    await click('footer [data-text-toggle]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.textSize), 'large');
+    await p.reload();
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.textSize), 'large');
+    await audit('dashboard large text');
+    await check(320);
+    await click('footer [data-text-toggle]');
+    assert.equal(await p.evaluate(() => document.documentElement.dataset.textSize), undefined);
+    // Verify clipboard button keeps its SVG icon intact after click.
+    await p.goto(url + '?page=account');
+    assert.equal(await l('#display [data-text-toggle]').count(), 1);
+    await l('#pharmacies [name=consent]').first().check();
+    await submit('#pharmacies button');
+    await l('#pharmacies [data-copy]').first().click();
+    assert.equal(await l('#pharmacies [data-copy] svg.icon').count(), 1);
     assert.deepEqual(errors,[]);
-    console.log('ok automated accessibility checks on nine views');
+    console.log('ok PWA assets, router 404, Guest label, Easy Reading mode, and automated accessibility checks');
     console.log('ok delayed recall for a finished packet, separate current batch, no external page requests');
 }
 
