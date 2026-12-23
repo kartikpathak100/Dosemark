@@ -17,12 +17,12 @@ The same matching function runs in the other direction when the reviewer publish
 
 | Part | Purpose | Where to look |
 | --- | --- | --- |
-| PHP | Handles forms, validates input, decides matches and renders pages | [app/http.php](../app/http.php), [app/domain.php](../app/domain.php) |
-| MySQL | Persists records, enforces relationships and commits operations together | [Initial tables](../database/001_initial.sql), [pharmacy consent](../database/002_pharmacy_consent.sql) |
-| HTML and CSS | Provide page structure, forms, responsive layouts and the mark drawings | [views](../views), [style.css](../public/assets/style.css), [app/ui.php](../app/ui.php) |
-| JavaScript | Opens dialogs, filters cards, compares printed codes and checks for updates | [app.js](../public/assets/app.js) |
+| PHP | Handles forms, validates input, decides matches and renders pages | [app/http.php](../app/http.php), [app/domain.php](../app/domain.php), [public/router.php](../public/router.php) |
+| MySQL | Persists records, enforces relationships and commits operations together | [Initial tables](../database/001_initial.sql), [pharmacy consent](../database/002_pharmacy_consent.sql), [hardening indexes](../database/003_hardening_indexes.sql) |
+| HTML and CSS | Provide page structure, forms, Easy Reading mode, gentle animations and marks | [views](../views), [style.css](../public/assets/style.css), [app/ui.php](../app/ui.php) |
+| JavaScript & PWA | Opens dialogs, filters cards, compares codes, polls updates, and registers the offline shell | [app.js](../public/assets/app.js), [sw.js](../public/sw.js), [manifest.webmanifest](../public/manifest.webmanifest), [offline.html](../public/offline.html) |
 | Local OCR | Optical character recognition reads candidate text from a cropped photo | [label.js](../public/assets/label.js) and the bundled English reader |
-| Docker Compose | Starts a PHP web server and MySQL with compatible settings | [compose.yaml](../compose.yaml) |
+| Docker Compose | Starts a multi-worker PHP web server and MySQL with compatible settings | [compose.yaml](../compose.yaml) |
 | Git and GitHub | Record changes, keep the feature branch separate and allow review in a pull request | [checks.yml](../.github/workflows/checks.yml) runs the automated pipeline |
 
 ## Link to the WT notes
@@ -88,6 +88,6 @@ To study one rule, open [tests/domain.php](../tests/domain.php), find “Leading
 - **Account security.** Server-side sessions, a fresh session ID on login, password hashing, basic login throttling, CSRF form tokens, escaped output, prepared statements and security headers provide safeguards. Use `SECURE_COOKIES=1` behind HTTPS. The development server uses local session files and has no password recovery. Anyone in a practice workspace can play all roles.
 - **Consistency.** Checkout and notice writes use a database transaction and a per-workspace lock. A failure rolls back the operation. One-use receipt codes stay out of URLs. An invoice retry cannot create another purchase. Pharmacy codes are limited to a demo shop and workspace. Treat them as private.
 - **Alert delivery.** The inbox persists in MySQL. The visible customer page checks [updates.php](../public/updates.php) every 15 seconds for new event IDs and counts. The website can show a banner without destroying an unfinished form. The server does not send SMS, WhatsApp, email or phone push notifications. Preview choices are captured at the time of the event.
-- **Real deployment.** A real service would need authenticated pharmacies, independent reviewers, validated regulatory sources, a correction and appeal process, contact verification, channel consent, delivery receipts and retry handling. It would also need a privacy and legal review, appropriate data minimisation and retention, access logs, backup restoration tests, abuse controls, monitoring, security review and a hardened HTTPS deployment. This demo has no scheduled cleanup of guest records. Keep it private and synthetic.
+- **Real deployment.** A real service would need authenticated pharmacies, independent reviewers, validated regulatory sources, a correction and appeal process, contact verification, channel consent, delivery receipts and retry handling. It would also need a privacy and legal review, appropriate data minimisation and retention, access logs, backup restoration tests, abuse controls, monitoring, security review and a hardened HTTPS deployment. The demo opportunistically removes up to five anonymous guest workspaces inactive for 30 days whenever a new workspace starts, rather than running a dedicated external cleanup scheduler. Keep it private and synthetic.
 
 A missing alert can mean that a notice is missing, the saved details are inaccurate or the batch has yet to be tested. Dosemark cannot certify safety or tell someone whether to start, change or stop a medicine.

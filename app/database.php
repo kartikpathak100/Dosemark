@@ -14,6 +14,7 @@ function db(): PDO
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
+                PDO::ATTR_TIMEOUT => 5,
             ]);
         $db->exec("SET time_zone = '+00:00'");
     }
@@ -39,6 +40,9 @@ function rows(string $sql, array $args = []): array
 
 function atomic(callable $work): mixed
 {
+    if (db()->inTransaction()) {
+        return $work();
+    }
     db()->beginTransaction();
     try {
         $result = $work();

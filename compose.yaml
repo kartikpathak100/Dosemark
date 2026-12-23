@@ -24,15 +24,16 @@ services:
       DB_HOST: db
       DB_PASSWORD: ${DB_PASSWORD:?Run ./bin/setup first}
       SECURE_COOKIES: ${SECURE_COOKIES:-0}
+      PHP_CLI_SERVER_WORKERS: "4"
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:3000/health.php') ? 0 : 1);"]
+      test: ["CMD", "php", "-r", "$$ctx=stream_context_create(['http'=>['timeout'=>3]]); $$b=@file_get_contents('http://127.0.0.1:3000/health.php',false,$$ctx); exit($$b && (json_decode($$b,true)['ready']??false)===true ? 0 : 1);"]
       interval: 20s
       start_period: 10s
       start_interval: 2s
       timeout: 5s
       retries: 3
-    command: ["sh", "-c", "php bin/migrate.php && exec php -S 0.0.0.0:3000 -t public"]
+    command: ["sh", "-c", "php bin/migrate.php && exec php -S 0.0.0.0:3000 -t public public/router.php"]
 volumes:
   mysql:

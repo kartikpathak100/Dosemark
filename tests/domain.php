@@ -129,6 +129,16 @@ try {
     } catch (RuntimeException $e) {
         check(!one("SELECT id FROM activity WHERE workspace_id=? AND description='rollback'",[$w]),'Interrupted write rolls back');
     }
+    rejects(fn()=>$save($a,'9999',12,$key),'Reject request_key reused with a different packet payload');
+    $mark15=$save($a,'M15-OK',15);
+    check($mark15>0,'Accept any unused valid mark even outside the lowest six');
+    rejects(fn()=>sell($w,'Invalid Shop',$a,'OK12',1,'INV-X'),'Reject unknown pharmacy in sell()');
+    rejects(fn()=>draft($w,$a,'OK12','','Missing ref'),'Reject empty notice reference in draft()');
+    audit($w,str_repeat('A',45),str_repeat('B',200));
+    $clamped=one('SELECT CHAR_LENGTH(actor) AS a, CHAR_LENGTH(description) AS d FROM activity WHERE workspace_id=? ORDER BY id DESC LIMIT 1',[$w]);
+    check((int)$clamped['a']===30 && (int)$clamped['d']===160,'Clamp audit actor and description lengths safely');
+    $nested=atomic(fn()=>atomic(fn()=>42));
+    check($nested===42,'Nested atomic() reuses outer transaction cleanly');
     echo "All $checks checks passed.\n";
 } finally {
     run('DELETE FROM workspaces WHERE id IN (?,?)',[$w,$other]);
